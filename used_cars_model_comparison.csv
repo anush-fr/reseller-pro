@@ -1,0 +1,4 @@
+Model,MAE,RMSE,R-squared
+Linear Regression,132599,240272,0.8035
+Tuned Decision Tree,55343,100118,0.9659
+Tuned Random Forest,47968,86093,0.9748

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Used-Car Resale Price Predictor — Live Simulation</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --sidebar: #f0f2f6;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #ff4b4b;
+    --accent-dark: #dc2626;
+    --green: #059669;
+    --green-bg: #ecfdf5;
+    --green-border: #6ee7b7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
+  .layout { display: grid; grid-template-columns: 310px 1fr; min-height: 100vh; }
+  aside { background: var(--sidebar); border-right: 1px solid #d1d5db; padding: 20px 18px; display: flex; flex-direction: column; gap: 11px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sb-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; border-bottom: 1px solid #d1d5db; }
+  .sb-head h2 { font-size: 15px; font-weight: 800; }
+  .reset-btn { background: none; border: none; color: var(--accent); font-weight: 700; font-size: 12px; cursor: pointer; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+  .field select, .field input[type=number], .field input[type=range] { width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 13px; color: var(--text); }
+  .field input[type=range] { padding: 0; accent-color: var(--accent); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .model-select { border-color: var(--green) !important; background: var(--green-bg) !important; color: #065f46 !important; font-weight: 700; }
+  .predict-btn { margin-top: 6px; width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(255,75,75,0.28); transition: background 0.15s; }
+  .predict-btn:hover { background: var(--accent-dark); }
+  .sb-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid #d1d5db; font-size: 11px; color: var(--muted); line-height: 1.45; }
+  main { padding: 24px 32px; max-width: 1160px; }
+  .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
+  .hero h1 { font-size: 27px; font-weight: 800; letter-spacing: -0.4px; }
+  .hero p { font-size: 13.5px; color: var(--muted); margin-top: 3px; }
+  .badge { background: #dcfce7; color: #166534; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid #86efac; white-space: nowrap; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 20px; flex-wrap: nowrap; overflow-x: auto; }
+  .tab { background: none; border: none; border-bottom: 2.5px solid transparent; padding: 9px 11px; font-size: 12.8px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
+  .card .k { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .card .v { font-size: 17px; font-weight: 800; margin-top: 3px; }
+  .result { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid var(--green-border); border-radius: 12px; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .result .tag { font-size: 12px; font-weight: 800; color: #065f46; text-transform: uppercase; letter-spacing: 0.7px; }
+  .result .price { font-size: 40px; font-weight: 800; color: #064e3b; line-height: 1.1; margin: 4px 0; }
+  .result .range { font-size: 13px; color: #047857; }
+  .result .meta { text-align: right; font-size: 13px; color: #065f46; line-height: 1.75; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .box h3 { font-size: 14.5px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .term { background: #1e1e1e; color: #d4d4d4; border-radius: 10px; padding: 16px; font-family: 'Cascadia Code', Consolas, monospace; font-size: 12.5px; line-height: 1.55; margin-bottom: 16px; overflow-x: auto; }
+  .term .c { color: #4ec9b0; } .term .n { color: #b5cea8; } .term .w { color: #ce9178; } .term .g { color: #6a9955; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #f8fafc; font-weight: 700; color: #334155; }
+  .r { text-align: right; }
+  .pill-btn { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pill-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+  svg { width: 100%; height: auto; display: block; }
+  .tooltip { position: fixed; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; opacity: 0; transition: opacity 0.1s; z-index: 99; }
+  .note { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; }
+    main { padding: 16px; }
+    .cards, .grid3, .grid2 { grid-template-columns: 1fr; }
+    .result { flex-direction: column; align-items: flex-start; }
+    .result .meta { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div class="tooltip" id="tip"></div>
+<div class="layout">
+  <aside>
+    <div class="sb-head">
+      <h2>Vehicle Specifications</h2>
+      <button class="reset-btn" id="resetBtn">Reset</button>
+    </div>
+    <div class="field"><label for="brand">Brand</label><select id="brand"></select></div>
+    <div class="field"><label for="model">Model</label><select id="model"></select></div>
+    <div class="field">
+      <label for="year">Manufacturing Year: <strong id="yearVal">2019</strong> (Age: <span id="ageVal">5</span> yrs)</label>
+      <input type="range" id="year" min="2004" max="2024" value="2019">
+    </div>
+    <div class="field"><label for="km">Kilometres Driven</label><input type="number" id="km" min="0" max="400000" step="1000" value="42500"></div>
+    <div class="row2">
+      <div class="field"><label for="fuel">Fuel Type</label><select id="fuel"></select></div>
+      <div class="field"><label for="trans">Transmission</label><select id="trans"></select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="owner">Owner</label><select id="owner"></select></div>
+      <div class="field"><label for="month">Posted Month</label><input type="number" id="month" min="1" max="12" value="10"></div>
+    </div>
+    <div class="field">
+      <label for="algo">Model Selection</label>
+      <select id="algo" class="model-select">
+        <option value="Tuned Random Forest">Tuned Random Forest</option>
+        <option value="Tuned Decision Tree">Tuned Decision Tree</option>
+        <option value="Linear Regression">Linear Regression</option>
+      </select>
+    </div>
+    <button class="predict-btn" id="predictBtn">Predict Asking Price</button>
+    <div class="sb-foot">
+      <strong>ANUSHRAJ K B [1JB24AI005]</strong><br>
+      SJB Institute of Technology • Dept. of AI&amp;ML<br>
+      Course: Machine Learning (23AII503)
+    </div>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Used-Car Resale Price Predictor</h1>
+        <p>Live simulation running real trained regression models on <code>used_cars_dataset_v2.csv</code> (14,993 rows × 11 columns).</p>
+      </div>
+      <div class="badge" id="statusBadge">Loading Models…</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="predictor">Price Predictor (Fig 1.5)</button>
+      <button class="tab" data-tab="dataset">Dataset &amp; Cleaning (Fig 1.1)</button>
+      <button class="tab" data-tab="scatter">Actual vs. Predicted (Fig 1.2)</button>
+      <button class="tab" data-tab="residuals">Residual Analysis (Fig 1.3)</button>
+      <button class="tab" data-tab="compare">Model Comparison (Fig 1.4)</button>
+    </div>
+
+    <section class="panel active" id="tab-predictor">
+      <div class="cards">
+        <div class="card"><div class="k">Selected Vehicle</div><div class="v" id="cVehicle">—</div></div>
+        <div class="card"><div class="k">Year &amp; Age</div><div class="v" id="cYear">—</div></div>
+        <div class="card"><div class="k">Odometer Reading</div><div class="v" id="cKm">—</div></div>
+        <div class="card"><div class="k">Fuel / Transmission</div><div class="v" id="cSpec">—</div></div>
+      </div>
+
+      <div class="result">
+        <div>
+          <div class="tag">Estimated Asking Price</div>
+          <div class="price" id="mainPrice">₹ —</div>
+          <div class="range" id="mainRange">Select specifications and click Predict Asking Price.</div>
+        </div>
+        <div class="meta">
+          <div><b>Model:</b> <span id="mName">—</span></div>
+          <div><b>Test R² Score:</b> <span id="mR2">—</span></div>
+          <div><b>Test MAE:</b> <span id="mMae">—</span></div>
+          <div><b>Test RMSE:</b> <span id="mRmse">—</span></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3><span>Live Prediction Comparison Across All 3 Trained Models</span></h3>
+        <div class="grid3" id="allPredsGrid"></div>
+      </div>
+      <p class="note">Note: Predictions are statistical estimates from historical listing patterns and should not be treated as formal vehicle valuations.</p>
+    </section>
+
+    <section class="panel" id="tab-dataset">
+      <div class="term" id="termLog"></div>
+      <div class="grid2">
+        <div class="box">
+          <h3><span>Missing Values Before Cleaning</span></h3>
+          <table><thead><tr><th>Column</th><th class="r">Missing</th></tr></thead><tbody id="missingBody"></tbody></table>
+        </div>
+        <div class="box">
+          <h3><span>Numeric Summary (Cleaned Dataset)</span></h3>
+          <table><thead><tr><th>Feature</th><th class="r">Mean</th><th class="r">Min</th><th class="r">Max</th></tr></thead><tbody id="statsBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-scatter">
+      <div class="box">
+        <h3>
+          <span>Actual vs. Predicted Asking Price (Held-Out Test Sample, n = 400)</span>
+          <span style="display:flex;gap:6px;" id="scatterBtns">
+            <button class="pill-btn active" data-m="rf">Random Forest</button>
+            <button class="pill-btn" data-m="dt">Decision Tree</button>
+            <button class="pill-btn" data-m="lr">Linear Regression</button>
+          </span>
+        </h3>
+        <svg id="scatterSvg" viewBox="0 0 920 400"></svg>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-residuals">
+      <div class="grid2">
+        <div class="box">
+          <h3><span>Residuals vs. Predicted Price (Tuned Random Forest)</span></h3>
+          <svg id="resScatterSvg" viewBox="0 0 540 340"></svg>
+        </div>
+        <div class="box">
+          <h3><span>Residual Distribution Histogram</span></h3>
+          <svg id="resHistSvg" viewBox="0 0 540 340"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-compare">
+      <div class="grid3" style="margin-bottom:16px;">
+        <div class="box"><h3><span>MAE (₹ Lakhs) — Lower is Better</span></h3><svg id="maeSvg" viewBox="0 0 340 240"></svg></div>
+        <div class="box"><h3><span>RMSE (₹ Lakhs) — Lower is Better</span></h3><svg id="rmseSvg" viewBox="0 0 340 240"></svg></div>
+        <div class="box"><h3><span>R² Score — Higher is Better</span></h3><svg id="r2Svg" viewBox="0 0 340 240"></svg></div>
+      </div>
+      <div class="box">
+        <h3><span>Table 11.1 — Comparative Analysis (Real Output from <code>used_cars_model_comparison.csv</code>)</span></h3>
+        <table>
+          <thead><tr><th>Model</th><th class="r">MAE (₹)</th><th class="r">RMSE (₹)</th><th class="r">R-squared</th></tr></thead>
+          <tbody id="compBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+let META = null;
+let ARTIFACTS = null; // populated when running statically (e.g., GitHub Pages)
+const fmtINR = n => '₹ ' + Math.round(n).toLocaleString('en-IN');
+const fmtL = n => '₹' + (n / 1e5).toFixed(2) + 'L';
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 28) + 'px'; tip.style.opacity = 1; }
+function hideTip() { tip.style.opacity = 0; }
+
+// Client-side inference mirroring server.js (used automatically on GitHub Pages)
+function clientPredict(payload) {
+  const { numCols, catCols, numMedians, numMeans, numStds, catModes, oheOffset, oheDim, catTargetEnc, globalMean } = ARTIFACTS.preprocessing;
+  const xOHE = new Float64Array(oheDim);
+  numCols.forEach((c, i) => {
+    const raw = Number.isFinite(Number(payload[c])) ? Number(payload[c]) : numMedians[c];
+    xOHE[i] = (raw - numMeans[c]) / numStds[c];
+  });
+  for (const c of catCols) {
+    const val = payload[c] || catModes[c];
+    const idx = oheOffset[c][val];
+    if (idx !== undefined) xOHE[idx] = 1;
+  }
+  const xT = new Float64Array(numCols.length + catCols.length);
+  numCols.forEach((c, i) => { xT[i] = Number.isFinite(Number(payload[c])) ? Number(payload[c]) : numMedians[c]; });
+  catCols.forEach((c, i) => {
+    const k = payload[c] || catModes[c];
+    xT[numCols.length + i] = catTargetEnc[c][k] !== undefined ? catTargetEnc[c][k] : globalMean;
+  });
+  const predLR = () => {
+    const m = ARTIFACTS.models.lr;
+    let s = m.intercept;
+    for (let j = 0; j < m.weights.length; j++) s += m.weights[j] * xOHE[j];
+    return Math.round(Math.max(25000, s));
+  };
+  const predTree = (node) => {
+    let cur = node;
+    while (!cur.leaf) cur = xT[cur.f] <= cur.t ? cur.l : cur.r;
+    return Math.max(25000, cur.val);
+  };
+  const lr = predLR();
+  const dt = Math.round(predTree(ARTIFACTS.models.dt));
+  const rf = Math.round(ARTIFACTS.models.rf.reduce((s, t) => s + predTree(t), 0) / ARTIFACTS.models.rf.length);
+  const allPredictions = { 'Tuned Random Forest': rf, 'Tuned Decision Tree': dt, 'Linear Regression': lr };
+  const chosen = payload.selectedModel || 'Tuned Random Forest';
+  const metrics = ARTIFACTS.comparison.find(r => r.Model === chosen) || ARTIFACTS.comparison[2];
+  const prediction = allPredictions[chosen] !== undefined ? allPredictions[chosen] : rf;
+  return { selectedModel: chosen, prediction, low: Math.max(25000, prediction - metrics.MAE), high: prediction + metrics.MAE, metrics, allPredictions };
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+function populateModels(brand, preferred) {
+  const mSel = document.getElementById('model');
+  const models = Object.keys(META.catalog[brand] || {});
+  mSel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+  if (preferred && models.includes(preferred)) mSel.value = preferred;
+  populateSpecs();
+}
+
+function populateSpecs() {
+  const b = document.getElementById('brand').value;
+  const m = document.getElementById('model').value;
+  const info = (META.catalog[b] && META.catalog[b][m]) || { fuels: ['Petrol'], trans: ['Manual'] };
+  document.getElementById('fuel').innerHTML = info.fuels.map(x => `<option value="${x}">${x}</option>`).join('');
+  document.getElementById('trans').innerHTML = info.trans.map(x => `<option value="${x}">${x}</option>`).join('');
+  updateCards();
+}
+
+function updateCards() {
+  const b = document.getElementById('brand').value;
+  const m = document.getElementById('model').value;
+  const y = Number(document.getElementById('year').value);
+  const age = Math.max(1, 2024 - y);
+  document.getElementById('yearVal').textContent = y;
+  document.getElementById('ageVal').textContent = age;
+  document.getElementById('cVehicle').textContent = `${b} ${m}`;
+  document.getElementById('cYear').textContent = `${y} (${age} yrs)`;
+  document.getElementById('cKm').textContent = Number(document.getElementById('km').value).toLocaleString('en-IN') + ' km';
+  document.getElementById('cSpec').textContent = `${document.getElementById('fuel').value} / ${document.getElementById('trans').value}`;
+}
+
+async function runPredict() {
+  const y = Number(document.getElementById('year').value);
+  const payload = {
+    Brand: document.getElementById('brand').value,
+    model: document.getElementById('model').value,
+    Year: y,
+    Age: Math.max(1, 2024 - y),
+    kmDriven: Number(document.getElementById('km').value),
+    FuelType: document.getElementById('fuel').value,
+    Transmission: document.getElementById('trans').value,
+    Owner: document.getElementById('owner').value,
+    PostedYear: 2024,
+    PostedMonth: Number(document.getElementById('month').value),
+    selectedModel: document.getElementById('algo').value,
+  };
+  updateCards();
+  let data;
+  if (ARTIFACTS) {
+    data = clientPredict(payload);
+  } else {
+    const res = await fetch('/api/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    data = await res.json();
+  }
+  document.getElementById('mainPrice').textContent = fmtINR(data.prediction);
+  document.getElementById('mainRange').textContent = `Expected range (± test MAE): ${fmtL(data.low)} – ${fmtL(data.high)}`;
+  document.getElementById('mName').textContent = data.selectedModel;
+  document.getElementById('mR2').textContent = data.metrics.R2.toFixed(4);
+  document.getElementById('mMae').textContent = fmtINR(data.metrics.MAE);
+  document.getElementById('mRmse').textContent = fmtINR(data.metrics.RMSE);
+
+  document.getElementById('allPredsGrid').innerHTML = META.comparison.map(row => {
+    const val = data.allPredictions[row.Model];
+    const isSel = row.Model === data.selectedModel;
+    return `<div class="card" style="${isSel ? 'border:2px solid #059669;background:#ecfdf5;' : ''}">
+      <div class="k">${row.Model}${isSel ? ' ★' : ''}</div>
+      <div class="v" style="font-size:21px;margin:4px 0;">${fmtINR(val)}</div>
+      <div style="font-size:11.5px;color:#64748b;">R² ${row.R2.toFixed(4)} • MAE ${fmtL(row.MAE)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDatasetTab() {
+  const info = META.datasetInfo;
+  document.getElementById('termLog').innerHTML = `
+    <div><span class="c">$</span> node ml_pipeline.js</div>
+    <div>Loading <b>${info.file}</b> ...</div>
+    <div>Raw shape &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <span class="n">(${info.rawRows.toLocaleString('en-IN')}, ${info.rawCols})</span></div>
+    <div>Duplicates removed: <span class="w">${info.duplicatesRemoved.toLocaleString('en-IN')}</span></div>
+    <div>Cleaned rows &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <span class="n">${info.cleanedRows.toLocaleString('en-IN')}</span> (dropped: ${info.droppedColumns.join(', ')})</div>
+    <div>Train / Test (80:20): <span class="n">${info.trainRows.toLocaleString('en-IN')} / ${info.testRows.toLocaleString('en-IN')}</span></div>
+    <div>Best Decision Tree: <span class="g">${JSON.stringify(META.bestDtCfg)}</span></div>
+    <div>Random Forest &nbsp;&nbsp;&nbsp;&nbsp;: <span class="g">${META.rfCfg.nTrees} trees, maxDepth=${META.rfCfg.maxDepth}, maxFeatures=${META.rfCfg.maxFeatures}</span></div>
+    <div class="g">✓ Saved used_cars_cleaned.csv, used_cars_model_comparison.csv, model_artifacts.json</div>
+  `;
+  document.getElementById('missingBody').innerHTML = Object.entries(info.missingBefore)
+    .map(([k, v]) => `<tr><td>${k}</td><td class="r" style="${v ? 'color:#dc2626;font-weight:700' : ''}">${v}</td></tr>`).join('');
+  document.getElementById('statsBody').innerHTML = Object.entries(info.summaryStats)
+    .map(([k, s]) => `<tr><td>${k}</td><td class="r">${s.mean.toLocaleString('en-IN')}</td><td class="r">${s.min.toLocaleString('en-IN')}</td><td class="r">${s.max.toLocaleString('en-IN')}</td></tr>`).join('');
+}
+
+function renderScatter(key) {
+  const pts = META.evalSamples[key];
+  const svg = document.getElementById('scatterSvg');
+  const maxL = Math.max(...pts.map(p => Math.max(p.actual, p.pred))) / 1e5;
+  const lim = Math.ceil(maxL / 5) * 5;
+  const x0 = 64, y0 = 345, w = 820, h = 315;
+  let out = '';
+  for (let i = 0; i <= 5; i++) {
+    const val = (lim * i) / 5;
+    const gx = x0 + (i / 5) * w;
+    const gy = y0 - (i / 5) * h;
+    out += `<line x1="${gx}" y1="${y0-h}" x2="${gx}" y2="${y0}" stroke="#e2e8f0"/>
+            <line x1="${x0}" y1="${gy}" x2="${x0+w}" y2="${gy}" stroke="#e2e8f0"/>
+            <text x="${gx}" y="${y0+18}" text-anchor="middle" font-size="11.5" fill="#475569">${val.toFixed(0)}</text>
+            <text x="${x0-8}" y="${gy+4}" text-anchor="end" font-size="11.5" fill="#475569">${val.toFixed(0)}</text>`;
+  }
+  out += `<rect x="${x0}" y="${y0-h}" width="${w}" height="${h}" fill="none" stroke="#334155" stroke-width="1.2"/>`;
+  out += `<line x1="${x0}" y1="${y0}" x2="${x0+w}" y2="${y0-h}" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4"/>`;
+  pts.forEach((p, idx) => {
+    const cx = x0 + (p.actual / 1e5 / lim) * w;
+    const cy = y0 - (p.pred / 1e5 / lim) * h;
+    const errL = Math.abs(p.residual) / 1e5;
+    const col = errL < 1.2 ? 'rgba(37,99,235,0.62)' : 'rgba(234,88,12,0.72)';
+    out += `<circle class="pt" data-i="${idx}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.8" fill="${col}" style="cursor:pointer"/>`;
+  });
+  out += `<text x="${x0+w/2}" y="388" text-anchor="middle" font-size="13" font-weight="600">Actual Asking Price (₹ Lakhs)</text>`;
+  out += `<text x="18" y="${y0-h/2}" text-anchor="middle" font-size="13" font-weight="600" transform="rotate(-90 18 ${y0-h/2})">Predicted Price (₹ Lakhs)</text>`;
+  svg.innerHTML = out;
+  svg.querySelectorAll('.pt').forEach(el => {
+    const p = pts[Number(el.dataset.i)];
+    el.addEventListener('mousemove', e => showTip(e, `Actual: ${fmtINR(p.actual)}<br>Pred: ${fmtINR(p.pred)}<br>Error: ${fmtINR(p.residual)}`));
+    el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderResiduals() {
+  const pts = META.evalSamples.rf;
+  const svg = document.getElementById('resScatterSvg');
+  const maxPred = Math.max(...pts.map(p => p.pred)) / 1e5;
+  const maxAbsR = Math.max(2, Math.ceil(Math.max(...pts.map(p => Math.abs(p.residual))) / 1e5));
+  const x0 = 56, y0 = 290, w = 460, h = 260, midY = y0 - h / 2;
+  let out = `<rect x="${x0}" y="${y0-h}" width="${w}" height="${h}" fill="none" stroke="#334155" stroke-width="1.2"/>`;
+  out += `<line x1="${x0}" y1="${midY}" x2="${x0+w}" y2="${midY}" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,4"/>`;
+  [-maxAbsR, 0, maxAbsR].forEach(v => {
+    const gy = midY - (v / maxAbsR) * (h / 2 - 12);
+    out += `<text x="${x0-8}" y="${gy+4}" text-anchor="end" font-size="11" fill="#475569">${v.toFixed(0)}</text>`;
+  });
+  pts.forEach(p => {
+    const cx = x0 + (p.pred / 1e5 / maxPred) * w;
+    const cy = midY - (p.residual / 1e5 / maxAbsR) * (h / 2 - 12);
+    out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.2" fill="rgba(79,70,229,0.55)"/>`;
+  });
+  out += `<text x="${x0+w/2}" y="325" text-anchor="middle" font-size="12" font-weight="600">Predicted Price (₹ Lakhs)</text>`;
+  out += `<text x="16" y="${midY}" text-anchor="middle" font-size="12" font-weight="600" transform="rotate(-90 16 ${midY})">Residual (₹L)</text>`;
+  svg.innerHTML = out;
+
+  const hSvg = document.getElementById('resHistSvg');
+  const bins = new Array(18).fill(0);
+  pts.forEach(p => {
+    const v = Math.max(-maxAbsR, Math.min(maxAbsR - 0.001, p.residual / 1e5));
+    bins[Math.floor(((v + maxAbsR) / (2 * maxAbsR)) * bins.length)]++;
+  });
+  const maxB = Math.max(...bins);
+  const bw = w / bins.length;
+  let hout = `<rect x="${x0}" y="${y0-h}" width="${w}" height="${h}" fill="none" stroke="#334155" stroke-width="1.2"/>`;
+  bins.forEach((cnt, i) => {
+    const bh = (cnt / maxB) * (h - 20);
+    hout += `<rect x="${(x0 + i * bw + 1).toFixed(1)}" y="${(y0 - bh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" fill="#3b82f6" fill-opacity="0.78"/>`;
+  });
+  hout += `<line x1="${x0 + w / 2}" y1="${y0-h}" x2="${x0 + w / 2}" y2="${y0}" stroke="#0f172a" stroke-dasharray="4,4"/>`;
+  hout += `<text x="${x0}" y="${y0+16}" font-size="11" fill="#475569">-${maxAbsR}L</text>`;
+  hout += `<text x="${x0+w/2}" y="${y0+16}" text-anchor="middle" font-size="11" fill="#475569">0</text>`;
+  hout += `<text x="${x0+w}" y="${y0+16}" text-anchor="end" font-size="11" fill="#475569">+${maxAbsR}L</text>`;
+  hout += `<text x="${x0+w/2}" y="325" text-anchor="middle" font-size="12" font-weight="600">Residual = Actual − Predicted (₹ Lakhs)</text>`;
+  hSvg.innerHTML = hout;
+}
+
+function drawBars(svgId, vals, labels, unit, colors, maxV) {
+  const svg = document.getElementById(svgId);
+  const x0 = 42, y0 = 190, w = 278, h = 158;
+  const bw = 62, gap = 28;
+  let out = `<line x1="${x0}" y1="${y0}" x2="${x0+w}" y2="${y0}" stroke="#334155" stroke-width="1.2"/>`;
+  vals.forEach((v, i) => {
+    const bx = x0 + 18 + i * (bw + gap);
+    const bh = (v / maxV) * h;
+    const by = y0 - bh;
+    out += `<rect x="${bx}" y="${by.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="4" fill="${colors[i]}"/>
+            <text x="${bx+bw/2}" y="${(by-6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700">${unit}${v.toFixed(unit ? 2 : 4)}</text>
+            <text x="${bx+bw/2}" y="${y0+16}" text-anchor="middle" font-size="11" fill="#334155">${labels[i]}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function renderCompare() {
+  const c = META.comparison;
+  const labels = ['Linear', 'Tree', 'RF'];
+  drawBars('maeSvg', c.map(r => r.MAE / 1e5), labels, '₹', ['#94a3b8', '#f59e0b', '#10b981'], Math.max(...c.map(r => r.MAE / 1e5)) * 1.25);
+  drawBars('rmseSvg', c.map(r => r.RMSE / 1e5), labels, '₹', ['#94a3b8', '#f59e0b', '#10b981'], Math.max(...c.map(r => r.RMSE / 1e5)) * 1.25);
+  drawBars('r2Svg', c.map(r => r.R2), labels, '', ['#94a3b8', '#3b82f6', '#059669'], 1.12);
+  document.getElementById('compBody').innerHTML = c.map(r =>
+    `<tr><td><b>${r.Model}</b></td><td class="r">${fmtINR(r.MAE)}</td><td class="r">${fmtINR(r.RMSE)}</td><td class="r"><b>${r.R2.toFixed(4)}</b></td></tr>`
+  ).join('');
+}
+
+async function init() {
+  try {
+    const res = await fetch('/api/meta');
+    if (!res.ok) throw new Error('no api');
+    META = await res.json();
+    document.getElementById('statusBadge').textContent = 'Models Loaded (Server) ✓';
+  } catch {
+    const res = await fetch('./model_artifacts.json');
+    ARTIFACTS = await res.json();
+    META = {
+      datasetInfo: ARTIFACTS.datasetInfo,
+      comparison: ARTIFACTS.comparison,
+      bestDtCfg: ARTIFACTS.bestDtCfg,
+      rfCfg: ARTIFACTS.rfCfg,
+      evalSamples: ARTIFACTS.evalSamples,
+      catalog: ARTIFACTS.catalog,
+      owners: ARTIFACTS.owners,
+    };
+    document.getElementById('statusBadge').textContent = 'Models Loaded (In-Browser) ✓';
+  }
+
+  const bSel = document.getElementById('brand');
+  const brands = Object.keys(META.catalog);
+  bSel.innerHTML = brands.map(b => `<option value="${b}">${b}</option>`).join('');
+  bSel.value = brands.includes('Hyundai') ? 'Hyundai' : brands[0];
+  populateModels(bSel.value, 'Creta');
+
+  document.getElementById('owner').innerHTML = META.owners.map(o => `<option value="${o}">${o}</option>`).join('');
+  bSel.addEventListener('change', () => populateModels(bSel.value));
+  document.getElementById('model').addEventListener('change', populateSpecs);
+  ['year', 'km', 'fuel', 'trans', 'owner', 'month', 'algo'].forEach(id => document.getElementById(id).addEventListener('input', updateCards));
+  document.getElementById('predictBtn').addEventListener('click', runPredict);
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    bSel.value = brands.includes('Hyundai') ? 'Hyundai' : brands[0];
+    populateModels(bSel.value, 'Creta');
+    document.getElementById('year').value = 2019;
+    document.getElementById('km').value = 42500;
+    document.getElementById('owner').value = 'first';
+    document.getElementById('month').value = 10;
+    document.getElementById('algo').value = 'Tuned Random Forest';
+    runPredict();
+  });
+  document.querySelectorAll('#scatterBtns .pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#scatterBtns .pill-btn').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      renderScatter(btn.dataset.m);
+    });
+  });
+
+  renderDatasetTab();
+  renderScatter('rf');
+  renderResiduals();
+  renderCompare();
+  runPredict();
+}
+init();
+</script>
+</body>
+</html>
